@@ -1,0 +1,824 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Painel de Chamados</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0f1420;
+    --surface:#161d2c;
+    --surface-alt:#1c2438;
+    --border:#2a3350;
+    --text:#e7ebf5;
+    --text-muted:#8791ab;
+    --accent:#5b8cff;
+    --accent-soft:rgba(91,140,255,.14);
+    --danger:#ff6b6b;
+    --danger-soft:rgba(255,107,107,.12);
+
+    --c-execucao:#5b8cff;
+    --c-aberto:#ff8a4c;
+    --c-pendente:#ffd166;
+    --c-agenda:#b98cff;
+    --c-validacao:#4cd9c0;
+    --c-resolvido:#3ddc84;
+
+    --c-csat-pendente:#6b7690;
+    --c-csat-boa:#3ddc84;
+    --c-csat-ruim:#ff6b6b;
+  }
+
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:
+      radial-gradient(1100px 500px at 85% -10%, rgba(91,140,255,.10), transparent 60%),
+      var(--bg);
+    color:var(--text);
+    font-family:'Inter',system-ui,sans-serif;
+    min-height:100vh;
+    padding:32px 24px 64px;
+  }
+
+  .app{max-width:1180px;margin:0 auto;}
+
+  /* ---------- header ---------- */
+  header.top{
+    display:flex;
+    justify-content:space-between;
+    align-items:flex-end;
+    gap:24px;
+    flex-wrap:wrap;
+    margin-bottom:28px;
+    padding-bottom:24px;
+    border-bottom:1px solid var(--border);
+  }
+  .eyebrow{
+    font-family:'JetBrains Mono',monospace;
+    font-size:12px;
+    letter-spacing:.14em;
+    text-transform:uppercase;
+    color:var(--accent);
+    margin:0 0 8px;
+  }
+  h1{
+    font-family:'Space Grotesk',sans-serif;
+    font-size:32px;
+    font-weight:700;
+    margin:0 0 6px;
+    letter-spacing:-.01em;
+  }
+  .subtitle{color:var(--text-muted);font-size:14px;margin:0;}
+
+  .dashboard-group{
+    display:flex;
+    gap:16px;
+    flex-wrap:wrap;
+  }
+  .dashboard{
+    display:flex;
+    align-items:center;
+    gap:24px;
+    background:var(--surface);
+    border:1px solid var(--border);
+    border-radius:16px;
+    padding:16px 24px;
+  }
+  .ring-fg-csat{stroke:var(--accent);}
+  .ring-fg-sat{stroke:var(--c-csat-boa);}
+  .ring-wrap{position:relative;width:92px;height:92px;flex:none;}
+  .ring-wrap svg{transform:rotate(-90deg);}
+  .ring-bg{fill:none;stroke:var(--surface-alt);stroke-width:10;}
+  .ring-fg{
+    fill:none;stroke:var(--c-resolvido);stroke-width:10;stroke-linecap:round;
+    transition:stroke-dashoffset .6s cubic-bezier(.4,0,.2,1);
+  }
+  .ring-pct{
+    position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+    font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:19px;
+  }
+  .stats{display:flex;gap:28px;}
+  .stat b{
+    display:block;font-family:'Space Grotesk',sans-serif;font-size:22px;font-weight:700;
+  }
+  .stat span{display:block;color:var(--text-muted);font-size:12px;margin-top:2px;}
+
+  /* ---------- zendesk integration ---------- */
+  .zendesk-panel{
+    display:flex;
+    align-items:center;
+    gap:12px;
+    flex-wrap:wrap;
+    background:var(--surface);
+    border:1px solid var(--border);
+    border-radius:14px;
+    padding:12px 16px;
+    margin-bottom:16px;
+  }
+  .zendesk-panel input{width:150px;}
+  .zendesk-status{
+    display:flex;align-items:center;gap:7px;
+    font-size:12.5px;color:var(--text-muted);
+    margin-right:auto;
+  }
+  .zendesk-dot{width:8px;height:8px;border-radius:50%;background:var(--text-muted);flex:none;}
+  .zendesk-dot.on{background:var(--c-resolvido);}
+  .zendesk-dot.error{background:var(--danger);}
+  .zendesk-config{display:flex;gap:8px;flex-wrap:wrap;align-items:center;}
+
+  /* ---------- toolbar ---------- */
+  .toolbar{
+    display:flex;
+    flex-wrap:wrap;
+    gap:12px;
+    justify-content:space-between;
+    align-items:center;
+    margin-bottom:16px;
+  }
+  .filters{display:flex;gap:10px;flex-wrap:wrap;}
+  .actions{display:flex;gap:10px;flex-wrap:wrap;}
+
+  input,select,button{
+    font-family:'Inter',sans-serif;
+    font-size:13.5px;
+  }
+  input,select{
+    background:var(--surface);
+    border:1px solid var(--border);
+    color:var(--text);
+    border-radius:9px;
+    padding:9px 12px;
+    outline:none;
+  }
+  input::placeholder{color:var(--text-muted);}
+  input:focus,select:focus,button:focus-visible{
+    border-color:var(--accent);
+    box-shadow:0 0 0 3px var(--accent-soft);
+  }
+
+  button{
+    border:1px solid var(--border);
+    background:var(--surface);
+    color:var(--text);
+    border-radius:9px;
+    padding:9px 14px;
+    cursor:pointer;
+    font-weight:500;
+    transition:border-color .15s, background .15s;
+  }
+  button:hover{border-color:var(--accent);}
+  .btn-primary{background:var(--accent);border-color:var(--accent);color:#0b1120;font-weight:600;}
+  .btn-primary:hover{background:#729bff;}
+  .btn-ghost{background:transparent;}
+  .btn-danger{color:var(--danger);}
+  .btn-danger:hover{border-color:var(--danger);background:var(--danger-soft);}
+  .btn-sm{padding:6px 10px;font-size:12.5px;border-radius:7px;}
+
+  /* ---------- add form ---------- */
+  .add-form{
+    display:flex;
+    gap:10px;
+    flex-wrap:wrap;
+    background:var(--surface);
+    border:1px solid var(--border);
+    border-radius:14px;
+    padding:14px;
+    margin-bottom:20px;
+  }
+  .add-form input[name="numero"]{width:120px;font-family:'JetBrains Mono',monospace;}
+  .add-form input[name="responsavel"]{flex:1;min-width:160px;}
+  .add-form select{min-width:190px;}
+
+  /* ---------- table ---------- */
+  .table-wrap{
+    background:var(--surface);
+    border:1px solid var(--border);
+    border-radius:16px;
+    overflow:hidden;
+  }
+  table{width:100%;border-collapse:collapse;}
+  thead th{
+    text-align:left;
+    font-size:11.5px;
+    text-transform:uppercase;
+    letter-spacing:.08em;
+    color:var(--text-muted);
+    font-weight:600;
+    padding:14px 18px;
+    background:var(--surface-alt);
+    border-bottom:1px solid var(--border);
+  }
+  tbody td{
+    padding:12px 18px;
+    border-bottom:1px solid var(--border);
+    font-size:14px;
+    vertical-align:middle;
+  }
+  tbody tr:last-child td{border-bottom:none;}
+  tbody tr:hover{background:rgba(255,255,255,.015);}
+  .ticket-id{
+    font-family:'JetBrains Mono',monospace;
+    font-weight:600;
+    color:var(--text);
+  }
+  .ticket-id::before{content:'#';color:var(--text-muted);}
+
+  .badge{
+    display:inline-flex;
+    align-items:center;
+    gap:6px;
+    padding:5px 11px;
+    border-radius:999px;
+    font-size:12px;
+    font-weight:600;
+    white-space:nowrap;
+  }
+  .badge::before{content:'';width:6px;height:6px;border-radius:50%;background:currentColor;}
+  .badge.execucao{background:rgba(91,140,255,.14);color:var(--c-execucao);}
+  .badge.aberto{background:rgba(255,138,76,.14);color:var(--c-aberto);}
+  .badge.pendente{background:rgba(255,209,102,.14);color:var(--c-pendente);}
+  .badge.agenda{background:rgba(185,140,255,.14);color:var(--c-agenda);}
+  .badge.validacao{background:rgba(76,217,192,.14);color:var(--c-validacao);}
+  .badge.resolvido{background:rgba(61,220,132,.14);color:var(--c-resolvido);}
+  .badge.csat-pendente{background:rgba(107,118,144,.16);color:var(--c-csat-pendente);}
+  .badge.csat-boa{background:rgba(61,220,132,.14);color:var(--c-csat-boa);}
+  .badge.csat-ruim{background:rgba(255,107,107,.14);color:var(--c-csat-ruim);}
+
+  .row-actions{display:flex;gap:8px;}
+  .edit-fields{display:flex;gap:8px;flex-wrap:wrap;}
+  .edit-fields input{width:140px;}
+  .edit-fields select{width:150px;}
+
+  .empty{
+    padding:48px 24px;
+    text-align:center;
+    color:var(--text-muted);
+  }
+
+  footer.note{
+    margin-top:18px;
+    color:var(--text-muted);
+    font-size:12.5px;
+    text-align:center;
+  }
+
+  @media (max-width:640px){
+    body{padding:20px 14px 48px;}
+    header.top{align-items:flex-start;}
+    .dashboard-group{width:100%;}
+    .dashboard{width:100%;justify-content:space-between;}
+    .table-wrap{overflow-x:auto;}
+    table{min-width:640px;}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header class="top">
+    <div>
+      <p class="eyebrow">Fila de suporte</p>
+      <h1>Painel de Chamados</h1>
+      <p class="subtitle">Acompanhamento, status e resolução dos chamados por responsável.</p>
+    </div>
+
+    <div class="dashboard-group">
+      <div class="dashboard">
+        <div class="ring-wrap">
+          <svg width="92" height="92" viewBox="0 0 92 92">
+            <circle class="ring-bg" cx="46" cy="46" r="38"></circle>
+            <circle id="ringFg" class="ring-fg" cx="46" cy="46" r="38"></circle>
+          </svg>
+          <div class="ring-pct" id="ringPct">0%</div>
+        </div>
+        <div class="stats">
+          <div class="stat"><b id="statTotal">0</b><span>chamados</span></div>
+          <div class="stat"><b id="statResolvidos">0</b><span>resolvidos</span></div>
+          <div class="stat"><b id="statAbertos">0</b><span>em aberto</span></div>
+        </div>
+      </div>
+
+      <div class="dashboard">
+        <div class="ring-wrap">
+          <svg width="92" height="92" viewBox="0 0 92 92">
+            <circle class="ring-bg" cx="46" cy="46" r="38"></circle>
+            <circle id="ringFgCsat" class="ring-fg ring-fg-csat" cx="46" cy="46" r="38"></circle>
+          </svg>
+          <div class="ring-pct" id="ringPctCsat">0%</div>
+        </div>
+        <div class="stats">
+          <div class="stat"><b id="statTotal2">0</b><span>chamados</span></div>
+          <div class="stat"><b id="statRespondidos">0</b><span>csat respondido</span></div>
+          <div class="stat"><b id="statNaoRespondidos">0</b><span>sem resposta</span></div>
+        </div>
+      </div>
+
+      <div class="dashboard">
+        <div class="ring-wrap">
+          <svg width="92" height="92" viewBox="0 0 92 92">
+            <circle class="ring-bg" cx="46" cy="46" r="38"></circle>
+            <circle id="ringFgSat" class="ring-fg ring-fg-sat" cx="46" cy="46" r="38"></circle>
+          </svg>
+          <div class="ring-pct" id="ringPctSat">0%</div>
+        </div>
+        <div class="stats">
+          <div class="stat"><b id="statRespondidos2">0</b><span>respondidos</span></div>
+          <div class="stat"><b id="statBoa">0</b><span>boa</span></div>
+          <div class="stat"><b id="statRuim">0</b><span>ruim</span></div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <div class="zendesk-panel">
+    <div class="zendesk-status" id="zendeskStatus">
+      <span class="zendesk-dot" id="zendeskDot"></span>
+      <span id="zendeskStatusText">Zendesk não conectado</span>
+    </div>
+    <div class="zendesk-config" id="zendeskConfig">
+      <input type="text" id="zendeskSubdomain" placeholder="subdomínio (ex: minhaempresa)">
+      <input type="text" id="zendeskClientId" placeholder="Client ID (OAuth)">
+      <button type="button" class="btn-primary btn-sm" id="btnZendeskConnect">Conectar ao Zendesk</button>
+    </div>
+    <div class="zendesk-config" id="zendeskActions" style="display:none;">
+      <button type="button" class="btn-sm btn-ghost" id="btnZendeskSync">Sincronizar chamados</button>
+      <button type="button" class="btn-sm btn-danger" id="btnZendeskDisconnect">Desconectar</button>
+    </div>
+  </div>
+
+  <form class="add-form" id="addForm">
+    <input type="text" name="numero" placeholder="Nº chamado" required>
+    <input type="text" name="responsavel" placeholder="Responsável" required>
+    <select name="status" required></select>
+    <button type="submit" class="btn-primary">+ Adicionar chamado</button>
+  </form>
+
+  <div class="toolbar">
+    <div class="filters">
+      <input type="text" id="searchInput" placeholder="Buscar por nº ou responsável...">
+      <select id="statusFilter"><option value="">Todos os status</option></select>
+      <select id="csatFilter"><option value="">Todo CSAT</option></select>
+    </div>
+    <div class="actions">
+      <button id="btnExport" class="btn-ghost">Exportar dados</button>
+      <button id="btnImport" class="btn-ghost">Importar dados</button>
+      <input type="file" id="fileInput" accept="application/json" hidden>
+    </div>
+  </div>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th style="width:120px;">Chamado</th>
+          <th>Responsável</th>
+          <th style="width:220px;">Status</th>
+          <th style="width:170px;">CSAT</th>
+          <th style="width:170px;">Ações</th>
+        </tr>
+      </thead>
+      <tbody id="tableBody"></tbody>
+    </table>
+    <div class="empty" id="emptyState" style="display:none;">Nenhum chamado encontrado.</div>
+  </div>
+
+  <footer class="note">Conecte ao Zendesk acima para puxar os chamados automaticamente, ou use <strong>Exportar dados</strong> / <strong>Importar dados</strong> para salvar manualmente. Sem conexão, os dados ficam disponíveis apenas durante esta sessão.</footer>
+</div>
+
+<script>
+  const STATUS = [
+    { key:'execucao',  label:'Em execução',            cls:'execucao'  },
+    { key:'aberto',    label:'Aberto',                 cls:'aberto'    },
+    { key:'pendente',  label:'Pendente',                cls:'pendente'  },
+    { key:'agenda',    label:'Aguardando agenda',       cls:'agenda'    },
+    { key:'validacao', label:'Aguardando validação',    cls:'validacao' },
+    { key:'resolvido', label:'Resolvido',               cls:'resolvido' },
+  ];
+  const statusByKey = Object.fromEntries(STATUS.map(s => [s.key, s]));
+
+  const CSAT = [
+    { key:'nao-respondido', label:'Não respondido', cls:'csat-pendente' },
+    { key:'boa',            label:'Boa',             cls:'csat-boa'      },
+    { key:'ruim',           label:'Ruim',            cls:'csat-ruim'     },
+  ];
+  const csatByKey = Object.fromEntries(CSAT.map(c => [c.key, c]));
+
+  let tickets = [
+    { numero:'7325', responsavel:'Gui',          status:'aberto', csat:'nao-respondido' },
+    { numero:'7435', responsavel:'Gui / Igor',   status:'aberto', csat:'nao-respondido' },
+    { numero:'7442', responsavel:'Gui',          status:'aberto', csat:'nao-respondido' },
+    { numero:'7425', responsavel:'Gui',          status:'aberto', csat:'nao-respondido' },
+    { numero:'7411', responsavel:'Gui',          status:'aberto', csat:'nao-respondido' },
+    { numero:'7459', responsavel:'Gui',          status:'aberto', csat:'nao-respondido' },
+    { numero:'7513', responsavel:'Igor',         status:'aberto', csat:'nao-respondido' },
+    { numero:'7514', responsavel:'Igor',         status:'aberto', csat:'nao-respondido' },
+    { numero:'7416', responsavel:'Igor',         status:'aberto', csat:'nao-respondido' },
+    { numero:'7504', responsavel:'Igor',         status:'aberto', csat:'nao-respondido' },
+    { numero:'7508', responsavel:'Igor',         status:'aberto', csat:'nao-respondido' },
+    { numero:'7463', responsavel:'Igor',         status:'aberto', csat:'nao-respondido' },
+    { numero:'7470', responsavel:'Igor',         status:'aberto', csat:'nao-respondido' },
+  ];
+
+  let editingId = null; // numero being edited
+
+  // =====================================================================
+  // Integração com o Zendesk (OAuth implicit grant — 100% no navegador)
+  // =====================================================================
+  //
+  // Pré-requisitos no Zendesk (feito uma vez, por um admin):
+  // 1. Acesse: Admin Center > Apps e integrações > APIs > API do Zendesk > OAuth Clients
+  // 2. Clique em "Adicionar OAuth client" e preencha:
+  //    - Unique identifier: escolha um nome (esse é o "Client ID")
+  //    - Redirect URLs: a URL exata onde este arquivo HTML estará hospedado
+  //      (precisa ser http/https — não funciona abrindo o arquivo direto do disco).
+  // 3. Salve e use esse "Client ID" e o subdomínio da sua conta (ex: "minhaempresa"
+  //    em minhaempresa.zendesk.com) nos campos do painel abaixo.
+  //
+  // O Zendesk só permite chamadas diretas do navegador (CORS) quando autenticadas
+  // com um token OAuth — por isso usamos o fluxo "implicit grant": o usuário faz
+  // login no Zendesk, e o token volta na própria URL, sem precisar de servidor.
+
+  // Ajuste este mapeamento para refletir o fluxo de status da sua equipe:
+  const ZENDESK_STATUS_MAP = {
+    new:    'aberto',
+    open:   'execucao',
+    pending:'pendente',
+    hold:   'agenda',
+    solved: 'validacao',
+    closed: 'resolvido',
+  };
+
+  let zendeskAccessToken = null; // fica só na memória da aba — some ao recarregar
+  let zendeskSubdomain   = null;
+  let zendeskSyncing     = false;
+
+  const zdSubdomainInput = document.getElementById('zendeskSubdomain');
+  const zdClientIdInput  = document.getElementById('zendeskClientId');
+  const zdConfigBox      = document.getElementById('zendeskConfig');
+  const zdActionsBox     = document.getElementById('zendeskActions');
+  const zdDot            = document.getElementById('zendeskDot');
+  const zdStatusText     = document.getElementById('zendeskStatusText');
+
+  function zendeskRedirectUri(subdomain, clientId){
+    const url = new URL(window.location.origin + window.location.pathname);
+    url.searchParams.set('subdomain', subdomain);
+    url.searchParams.set('client_id', clientId);
+    return url.toString();
+  }
+
+  function setZendeskStatus(state, text){
+    zdDot.className = 'zendesk-dot' + (state === 'on' ? ' on' : state === 'error' ? ' error' : '');
+    zdStatusText.textContent = text;
+  }
+
+  document.getElementById('btnZendeskConnect').addEventListener('click', () => {
+    const subdomain = zdSubdomainInput.value.trim().replace(/\.zendesk\.com.*$/i, '');
+    const clientId = zdClientIdInput.value.trim();
+    if (!subdomain || !clientId){
+      alert('Preencha o subdomínio e o Client ID do Zendesk antes de conectar.');
+      return;
+    }
+    const redirectUri = zendeskRedirectUri(subdomain, clientId);
+    const authUrl = new URL(`https://${subdomain}.zendesk.com/oauth/authorizations/new`);
+    authUrl.searchParams.set('response_type', 'token');
+    authUrl.searchParams.set('redirect_uri', redirectUri);
+    authUrl.searchParams.set('client_id', clientId);
+    authUrl.searchParams.set('scope', 'tickets:read read');
+    window.location.href = authUrl.toString();
+  });
+
+  document.getElementById('btnZendeskDisconnect').addEventListener('click', () => {
+    zendeskAccessToken = null;
+    zdActionsBox.style.display = 'none';
+    zdConfigBox.style.display = 'flex';
+    setZendeskStatus('off', 'Zendesk não conectado');
+  });
+
+  document.getElementById('btnZendeskSync').addEventListener('click', () => syncFromZendesk());
+
+  async function zendeskFetch(path){
+    const res = await fetch(`https://${zendeskSubdomain}.zendesk.com${path}`, {
+      headers: {
+        'Authorization': `Bearer ${zendeskAccessToken}`,
+        'Accept': 'application/json',
+      },
+    });
+    if (!res.ok){
+      if (res.status === 401){
+        zendeskAccessToken = null;
+        setZendeskStatus('error', 'Sessão expirada — conecte novamente');
+        zdActionsBox.style.display = 'none';
+        zdConfigBox.style.display = 'flex';
+      }
+      throw new Error(`Zendesk respondeu ${res.status}`);
+    }
+    return res.json();
+  }
+
+  async function syncFromZendesk(){
+    if (!zendeskAccessToken || zendeskSyncing) return;
+    zendeskSyncing = true;
+    const btn = document.getElementById('btnZendeskSync');
+    const prevLabel = btn.textContent;
+    btn.textContent = 'Sincronizando...';
+    btn.disabled = true;
+    setZendeskStatus('on', 'Sincronizando com o Zendesk...');
+
+    try {
+      const usersById = {};
+      const allTickets = [];
+      let path = '/api/v2/tickets.json?include=users&per_page=100';
+
+      while (path){
+        const data = await zendeskFetch(path);
+        (data.users || []).forEach(u => { usersById[u.id] = u.name; });
+        allTickets.push(...(data.tickets || []));
+        // next_page vem como URL absoluta; convertemos de volta para path relativo
+        path = data.next_page ? data.next_page.replace(`https://${zendeskSubdomain}.zendesk.com`, '') : null;
+      }
+
+      tickets = allTickets.map(t => {
+        const score = t.satisfaction_rating && t.satisfaction_rating.score;
+        const csat = score === 'good' ? 'boa' : score === 'bad' ? 'ruim' : 'nao-respondido';
+        return {
+          numero: String(t.id),
+          responsavel: usersById[t.assignee_id] || 'Sem responsável',
+          status: ZENDESK_STATUS_MAP[t.status] || 'aberto',
+          csat,
+        };
+      });
+
+      editingId = null;
+      render();
+      setZendeskStatus('on', `Conectado — ${tickets.length} chamados (última sync agora)`);
+    } catch (err){
+      console.error(err);
+      setZendeskStatus('error', 'Falha ao sincronizar: ' + err.message);
+    } finally {
+      zendeskSyncing = false;
+      btn.textContent = prevLabel;
+      btn.disabled = false;
+    }
+  }
+
+  function initZendeskFromUrl(){
+    // 1) restaura subdomínio/client_id da query string (não são segredo)
+    const params = new URLSearchParams(window.location.search);
+    const subdomain = params.get('subdomain');
+    const clientId = params.get('client_id');
+    if (subdomain) zdSubdomainInput.value = subdomain;
+    if (clientId) zdClientIdInput.value = clientId;
+
+    // 2) o Zendesk devolve o token no fragmento da URL (#access_token=...)
+    if (window.location.hash.includes('access_token')){
+      const hashParams = new URLSearchParams(window.location.hash.slice(1));
+      const token = hashParams.get('access_token');
+      if (token && subdomain){
+        zendeskAccessToken = token;
+        zendeskSubdomain = subdomain;
+        // limpa o token da URL para não deixar rastro no histórico/endereço
+        const cleanUrl = new URL(window.location.href);
+        cleanUrl.hash = '';
+        window.history.replaceState({}, '', cleanUrl.toString());
+
+        zdConfigBox.style.display = 'none';
+        zdActionsBox.style.display = 'flex';
+        setZendeskStatus('on', 'Conectado ao Zendesk');
+        syncFromZendesk();
+      }
+    }
+  }
+
+  const tableBody   = document.getElementById('tableBody');
+  const emptyState  = document.getElementById('emptyState');
+  const searchInput = document.getElementById('searchInput');
+  const statusFilter= document.getElementById('statusFilter');
+  const csatFilter  = document.getElementById('csatFilter');
+  const addForm     = document.getElementById('addForm');
+
+  // populate status selects
+  function fillStatusOptions(select, includeAll){
+    select.innerHTML = (includeAll ? '<option value="">Todos os status</option>' : '') +
+      STATUS.map(s => `<option value="${s.key}">${s.label}</option>`).join('');
+  }
+  fillStatusOptions(statusFilter, true);
+  fillStatusOptions(addForm.status, false);
+
+  function fillCsatOptions(select, includeAll){
+    select.innerHTML = (includeAll ? '<option value="">Todo CSAT</option>' : '') +
+      CSAT.map(c => `<option value="${c.key}">${c.label}</option>`).join('');
+  }
+  fillCsatOptions(csatFilter, true);
+
+  function statusBadge(key){
+    const s = statusByKey[key] || STATUS[1];
+    return `<span class="badge ${s.cls}">${s.label}</span>`;
+  }
+
+  function csatBadge(key){
+    const c = csatByKey[key] || CSAT[0];
+    return `<span class="badge ${c.cls}">${c.label}</span>`;
+  }
+
+  function render(){
+    const q = searchInput.value.trim().toLowerCase();
+    const fStatus = statusFilter.value;
+    const fCsat = csatFilter.value;
+
+    const rows = tickets.filter(t => {
+      const matchesQuery = !q || t.numero.toLowerCase().includes(q) || t.responsavel.toLowerCase().includes(q);
+      const matchesStatus = !fStatus || t.status === fStatus;
+      const matchesCsat = !fCsat || t.csat === fCsat;
+      return matchesQuery && matchesStatus && matchesCsat;
+    });
+
+    tableBody.innerHTML = '';
+    emptyState.style.display = rows.length ? 'none' : 'block';
+
+    rows.forEach(t => {
+      const tr = document.createElement('tr');
+
+      if (editingId === t.numero){
+        tr.innerHTML = `
+          <td class="ticket-id">${t.numero}</td>
+          <td class="edit-fields">
+            <input type="text" value="${escapeAttr(t.responsavel)}" id="edit-resp-${t.numero}">
+          </td>
+          <td class="edit-fields">
+            <select id="edit-status-${t.numero}"></select>
+          </td>
+          <td class="edit-fields">
+            <select id="edit-csat-${t.numero}"></select>
+          </td>
+          <td class="row-actions">
+            <button class="btn-sm btn-primary" data-action="save" data-id="${t.numero}">Salvar</button>
+            <button class="btn-sm btn-ghost" data-action="cancel" data-id="${t.numero}">Cancelar</button>
+          </td>`;
+        tableBody.appendChild(tr);
+        const sel = document.getElementById(`edit-status-${t.numero}`);
+        fillStatusOptions(sel, false);
+        sel.value = t.status;
+        const csatSel = document.getElementById(`edit-csat-${t.numero}`);
+        fillCsatOptions(csatSel, false);
+        csatSel.value = t.csat;
+      } else {
+        tr.innerHTML = `
+          <td class="ticket-id">${t.numero}</td>
+          <td>${escapeHtml(t.responsavel)}</td>
+          <td>${statusBadge(t.status)}</td>
+          <td>${csatBadge(t.csat)}</td>
+          <td class="row-actions">
+            <button class="btn-sm btn-ghost" data-action="edit" data-id="${t.numero}">Editar</button>
+            <button class="btn-sm btn-danger" data-action="delete" data-id="${t.numero}">Excluir</button>
+          </td>`;
+        tableBody.appendChild(tr);
+      }
+    });
+
+    updateDashboard();
+  }
+
+  function escapeHtml(str){
+    return String(str).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+  function escapeAttr(str){ return escapeHtml(str); }
+
+  // ---- dashboard / ring chart ----
+  const RADIUS = 38;
+  const CIRC = 2 * Math.PI * RADIUS;
+  const ringFg = document.getElementById('ringFg');
+  ringFg.style.strokeDasharray = `${CIRC}`;
+  const ringFgCsat = document.getElementById('ringFgCsat');
+  ringFgCsat.style.strokeDasharray = `${CIRC}`;
+  const ringFgSat = document.getElementById('ringFgSat');
+  ringFgSat.style.strokeDasharray = `${CIRC}`;
+
+  function updateDashboard(){
+    const total = tickets.length;
+    const resolvidos = tickets.filter(t => t.status === 'resolvido').length;
+    const abertos = total - resolvidos;
+    const pct = total ? Math.round((resolvidos / total) * 100) : 0;
+
+    document.getElementById('statTotal').textContent = total;
+    document.getElementById('statResolvidos').textContent = resolvidos;
+    document.getElementById('statAbertos').textContent = abertos;
+    document.getElementById('ringPct').textContent = pct + '%';
+    ringFg.style.strokeDashoffset = CIRC - (pct / 100) * CIRC;
+
+    const respondidos = tickets.filter(t => t.csat !== 'nao-respondido').length;
+    const naoRespondidos = total - respondidos;
+    const pctCsat = total ? Math.round((respondidos / total) * 100) : 0;
+
+    document.getElementById('statTotal2').textContent = total;
+    document.getElementById('statRespondidos').textContent = respondidos;
+    document.getElementById('statNaoRespondidos').textContent = naoRespondidos;
+    document.getElementById('ringPctCsat').textContent = pctCsat + '%';
+    ringFgCsat.style.strokeDashoffset = CIRC - (pctCsat / 100) * CIRC;
+
+    const boas = tickets.filter(t => t.csat === 'boa').length;
+    const ruins = tickets.filter(t => t.csat === 'ruim').length;
+    const pctSat = respondidos ? Math.round((boas / respondidos) * 100) : 0;
+
+    document.getElementById('statRespondidos2').textContent = respondidos;
+    document.getElementById('statBoa').textContent = boas;
+    document.getElementById('statRuim').textContent = ruins;
+    document.getElementById('ringPctSat').textContent = pctSat + '%';
+    ringFgSat.style.strokeDashoffset = CIRC - (pctSat / 100) * CIRC;
+  }
+
+  // ---- actions ----
+  tableBody.addEventListener('click', e => {
+    const btn = e.target.closest('button');
+    if (!btn) return;
+    const id = btn.dataset.id;
+    const action = btn.dataset.action;
+
+    if (action === 'edit'){ editingId = id; render(); }
+    else if (action === 'cancel'){ editingId = null; render(); }
+    else if (action === 'delete'){
+      if (confirm(`Excluir o chamado #${id}?`)){
+        tickets = tickets.filter(t => t.numero !== id);
+        render();
+      }
+    } else if (action === 'save'){
+      const resp = document.getElementById(`edit-resp-${id}`).value.trim();
+      const status = document.getElementById(`edit-status-${id}`).value;
+      const csat = document.getElementById(`edit-csat-${id}`).value;
+      if (!resp) return;
+      const t = tickets.find(t => t.numero === id);
+      t.responsavel = resp;
+      t.status = status;
+      t.csat = csat;
+      editingId = null;
+      render();
+    }
+  });
+
+  addForm.addEventListener('submit', e => {
+    e.preventDefault();
+    const fd = new FormData(addForm);
+    const numero = fd.get('numero').trim();
+    const responsavel = fd.get('responsavel').trim();
+    const status = fd.get('status');
+    if (!numero || !responsavel) return;
+    if (tickets.some(t => t.numero === numero)){
+      alert(`Já existe um chamado #${numero}.`);
+      return;
+    }
+    tickets.push({ numero, responsavel, status, csat:'nao-respondido' });
+    addForm.reset();
+    render();
+  });
+
+  searchInput.addEventListener('input', render);
+  statusFilter.addEventListener('change', render);
+  csatFilter.addEventListener('change', render);
+
+  // ---- import / export ----
+  document.getElementById('btnExport').addEventListener('click', () => {
+    const blob = new Blob([JSON.stringify(tickets, null, 2)], { type:'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const stamp = new Date().toISOString().slice(0,10);
+    a.href = url;
+    a.download = `chamados-${stamp}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  });
+
+  const fileInput = document.getElementById('fileInput');
+  document.getElementById('btnImport').addEventListener('click', () => fileInput.click());
+  fileInput.addEventListener('change', () => {
+    const file = fileInput.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const data = JSON.parse(reader.result);
+        if (!Array.isArray(data)) throw new Error('Formato inválido.');
+        const valid = data.every(t => t && typeof t.numero !== 'undefined' && typeof t.responsavel === 'string');
+        if (!valid) throw new Error('Formato inválido.');
+        tickets = data.map(t => ({
+          numero: String(t.numero),
+          responsavel: t.responsavel,
+          status: statusByKey[t.status] ? t.status : 'aberto',
+          csat: csatByKey[t.csat] ? t.csat : 'nao-respondido',
+        }));
+        editingId = null;
+        render();
+      } catch (err){
+        alert('Não foi possível importar o arquivo: ' + err.message);
+      }
+      fileInput.value = '';
+    };
+    reader.readAsText(file);
+  });
+
+  render();
+  initZendeskFromUrl();
+</script>
+</body>
+</html>
